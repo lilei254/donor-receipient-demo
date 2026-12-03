@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pre-Planting Mapping Dashboard</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a141d;--panel:#101e2a;--pan2:#162838;--line:#223648;--ink:#e6eef5;--mute:#8aa0b2;--acc:#2dd4bf;--ok:#22c55e;--bad:#f87171}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:13.5px/1.45 "Instrument Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);display:grid;grid-template-columns:210px 1fr;overflow:hidden}
+nav{background:var(--panel);border-right:1px solid var(--line);padding:16px 10px;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;gap:10px;align-items:center;padding:0 6px 16px}.brand i{width:30px;height:30px;border-radius:8px;background:var(--acc);display:grid;place-items:center;color:#06231f;font-style:normal;font-weight:700}
+.brand b{display:block;line-height:1.1}.brand small{color:var(--mute);font-size:11.5px}
+nav button{all:unset;cursor:pointer;padding:9px 12px;border-radius:7px;color:var(--mute)}
+nav button:hover{background:var(--pan2);color:var(--ink)}nav button[aria-current=true]{background:#2dd4bf1f;color:var(--acc);box-shadow:inset 2px 0 var(--acc)}
+nav button:focus-visible,button:focus-visible,tr:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line)}
+header h1{font-size:15px;font-weight:600;margin:0;flex:1}
+.status{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:12.5px}
+.dot{width:8px;height:8px;border-radius:50%;background:#64748b}.dot.ok{background:var(--ok);box-shadow:0 0 0 3px #22c55e33}.dot.bad{background:var(--bad)}
+.pill{border:1px solid var(--acc);color:var(--acc);background:none;border-radius:99px;padding:2px 10px;font:inherit;font-size:12px;cursor:pointer}
+.kpis{display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--line);background:var(--panel)}
+.kpi{padding:9px 18px;border-right:1px solid var(--line)}.kpi span{display:block;font-size:11.5px;color:var(--mute)}.kpi b{font-size:21px;font-weight:600}
+.stage{flex:1;min-height:0;display:grid;grid-template-columns:1fr 390px;gap:0}
+#mapwrap{position:relative;min-height:0}#map{position:absolute;inset:0}
+#side,.page{overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px;min-height:0}
+#side{border-left:1px solid var(--line)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h3{margin:0 0 10px;font-size:11.5px;font-weight:500;color:var(--mute);letter-spacing:.02em}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.donut{width:100%;max-width:140px;display:block;margin:0 auto}.dt{fill:var(--ink);font-size:15px;font-weight:600}.ds{fill:var(--mute);font-size:5.5px}
+.cap{text-align:center;color:var(--mute);font-size:12px;margin-top:6px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:120px}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mute);min-width:0}
+.bars em{display:block;width:100%;background:var(--acc);border-radius:3px 3px 0 0;min-height:2px;opacity:.85;margin-bottom:3px}
+.bars small{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.layers{position:absolute;left:12px;top:12px;z-index:2;background:#101e2ae6;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:170px;backdrop-filter:blur(4px)}
+.layers h4{margin:0 0 6px;font-size:11.5px;color:var(--mute);font-weight:500}
+.layers label{display:flex;align-items:center;gap:8px;padding:2px 0;cursor:pointer}.layers i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.layers hr{border:0;border-top:1px solid var(--line);margin:8px 0}
+.seg{display:flex;gap:4px;margin-top:2px}.seg button,.tab{background:var(--pan2);color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font:inherit;font-size:12px;cursor:pointer}
+.seg button[aria-pressed=true],.tab[aria-pressed=true]{background:var(--acc);color:#06231f;border-color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}.chips button{background:none;color:var(--ink);border:1px solid var(--line);border-radius:99px;padding:2px 9px;font:inherit;font-size:12px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chips button[aria-pressed=true]{background:var(--pan2);border-color:var(--acc)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-weight:500;color:var(--mute);font-size:12px;text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--pan2)}tbody tr.sel{background:#2dd4bf1a;box-shadow:inset 2px 0 var(--acc)}
+.page{display:none}.note{color:var(--mute);font-size:12.5px}
+input[type=text],input[type=number]{width:100%;padding:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;font:inherit}
+label.f{display:block;margin:10px 0 3px;color:var(--mute);font-size:12px}
+.btn{background:var(--acc);color:#06231f;border:0;border-radius:6px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
+.btn.alt{background:var(--pan2);color:var(--ink);border:1px solid var(--line)}
+.toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:var(--acc);color:#06231f;font-weight:600;padding:7px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:5}.toast.on{opacity:1}
+.maplibregl-popup-content{background:var(--panel);color:var(--ink);font:13px/1.4 "Instrument Sans",sans-serif;padding:10px 12px;border:1px solid var(--line)}
+.maplibregl-popup-tip{display:none}.maplibregl-ctrl-attrib{background:#0a141dcc!important}.maplibregl-ctrl-attrib a{color:var(--mute)!important}
+body[data-v=map] #side{display:none}body[data-v=map] .stage{grid-template-columns:1fr}
+body[data-v=summary] .stage,body[data-v=donors] .stage,body[data-v=connect] .stage{display:none}
+body[data-v=summary] #pg-summary,body[data-v=donors] #pg-donors,body[data-v=connect] #pg-connect{display:flex;flex:1}
+@media(max-width:900px){body{grid-template-columns:1fr;grid-template-rows:auto 1fr;overflow:auto}nav{flex-direction:row;overflow:auto;padding:8px}.brand{display:none}
+.kpis{grid-template-columns:repeat(4,1fr)}.stage{grid-template-columns:1fr;grid-template-rows:55vh auto}#side{border-left:0}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body data-v="overview">
+<nav id="nav">
+  <div class="brand"><i>P</i><div><b>Pre-Planting</b><small>Donor–receiver mapping</small></div></div>
+  <button data-v="overview" aria-current="true">Overview</button>
+  <button data-v="map">Match map</button>
+  <button data-v="summary">Weekly &amp; monthly</button>
+  <button data-v="donors">Donors</button>
+  <button data-v="connect">Data connection</button>
+</nav>
+<div class="main">
+  <header><h1 id="title">Overview</h1><button class="pill" id="flt" hidden></button>
+    <div class="status"><span class="dot" id="dot"></span><span id="stat">Not connected</span></div></header>
+  <div class="kpis" id="kpis"></div>
+  <div class="stage">
+    <div id="mapwrap"><div id="map"></div><div class="toast" id="toast"></div>
+      <div class="layers">
+        <h4>Layers</h4>
+        <label><input type="checkbox" data-l="donors" checked><i style="background:#2dd4bf"></i>Donors</label>
+        <label><input type="checkbox" data-l="recvs" checked><i style="background:#f59e0b"></i>Receivers</label>
+        <label><input type="checkbox" data-l="links" checked>Lines</label>
+        <label><input type="checkbox" data-l="arrows" checked>Direction arrows</label>
+        <hr><h4>Regions</h4><div class="chips" id="regions" style="flex-direction:column;align-items:flex-start"></div>
+        <hr><h4>Base map</h4>
+        <div class="seg" id="bases"><button data-b="dark" aria-pressed="true">Dark</button><button data-b="sat" aria-pressed="false">Satellite</button><button data-b="osm" aria-pressed="false">Streets</button></div>
+      </div>
+    </div>
+    <div id="side"></div>
+  </div>
+  <div class="page" id="pg-summary">
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h3 style="margin:0">Matches per period</h3>
+      <div class="seg"><button id="bw" aria-pressed="true">Weekly</button><button id="bm" aria-pressed="false">Monthly</button></div></div>
+      <div id="pbars"></div></div>
+    <div class="card"><table><thead><tr><th id="pl">Week</th><th>Matches</th><th>Donors</th><th>Receivers</th><th>Total km</th><th>Avg km</th></tr></thead><tbody id="tb"></tbody></table>
+      <p class="note" id="hint"></p></div>
+  </div>
+  <div class="page" id="pg-donors"><div class="card"><table><thead><tr><th>Donor</th><th>Field</th><th>Region</th><th>Receivers</th><th>Total km</th><th>Avg km</th><th>Farthest km</th></tr></thead><tbody id="db"></tbody></table>
+    <p class="note">Select a donor to see their receivers on the map.</p></div></div>
+  <div class="page" id="pg-connect"><div class="card" style="max-width:560px">
+    <h3>Google Sheet connection</h3>
+    <label class="f" for="sid">Sheet link or ID (shared as “Anyone with the link can view”)</label><input type="text" id="sid" placeholder="https://docs.google.com/spreadsheets/d/…">
+    <label class="f" for="tab">Tab name</label><input type="text" id="tab">
+    <label class="f" for="sec">Check for changes every (seconds)</label><input type="number" id="sec" min="5">
+    <p style="display:flex;gap:10px;margin-top:14px"><button class="btn" id="save">Save and connect</button>
+    <label class="btn alt" style="margin:0">Load a CSV file<input type="file" id="file" accept=".csv" hidden></label></p>
+    <p class="note">Expected layout: A–D donor name, field, x, y · E–H receiver name, field, x, y · K region label · L date of each match.</p></div></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/proj4@2.9.2/dist/proj4.js"></script>
+<script>
+/* ---------- Settings: edit here, or use the "Data connection" page ---------- */
+const CONFIG = {
+  sheetId: '',            // paste your Google Sheet ID here so visitors see data straight away
+  tab: 'Analysis', refreshSec: 15,
+  utmZone: 36, south: true,  // sheet x/y are UTM metres
+  dateCol: 11,            // column L
+  dayFirst: true,         // 03/12/2026 = 3 Dec
+  nearKm: 2               // "close match" threshold for the donut
+};
+try { Object.assign(CONFIG, JSON.parse(localStorage.getItem('ppm') || '{}')); } catch (e) {}
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const utm = `+proj=utm +zone=${CONFIG.utmZone}${CONFIG.south ? ' +south' : ''} +datum=WGS84 +units=m`;
+const PALETTE = ['#38bdf8','#f472b6','#fb923c','#a78bfa','#34d399','#facc15'];
+
+/* ---------- Parsing ---------- */
+function csv(t) {
+  const rows = []; let r = [], f = '', q = false;
+  for (let i = 0; i < t.length; i++) { const ch = t[i];
+    if (q) { if (ch === '"') { if (t[i+1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true; else if (ch === ',') { r.push(f); f = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && t[i+1] === '\n') i++; r.push(f); rows.push(r); r = []; f = ''; }
+    else f += ch; }
+  if (f || r.length) { r.push(f); rows.push(r); } return rows;
+}
+const num = v => { const n = parseFloat(String(v ?? '').replace(/,/g, '')); return isFinite(n) ? n : NaN; };
+function pdate(s) {
+  if (!s) return null;
+  const m = s.match(/^(\d{1,4})[\/.-](\d{1,2})[\/.-](\d{1,4})/);
+  if (m) { let [a, b, c] = [+m[1], +m[2], +m[3]];
+    if (m[1].length === 4) return new Date(a, b - 1, c); if (c < 100) c += 2000;
+    return CONFIG.dayFirst ? new Date(c, b - 1, a) : new Date(c, a - 1, b); }
+  const d = new Date(s); return isNaN(d) ? null : d;
+}
+function parseSheet(grid) {
+  const out = []; let region = '', dn = '', df = '', dx = NaN, dy = NaN;
+  for (const row of grid) {
+    const c = i => String(row[i] ?? '').replace(/\s+/g, ' ').trim();
+    if (/^region/i.test(c(10))) region = c(10).toUpperCase();
+    const rn = c(4); if (!rn || /^(name|receivers name)$/i.test(rn)) continue;
+    const x = num(c(2)), y = num(c(3)), rx = num(c(6)), ry = num(c(7));
+    const moved = !isNaN(x) && !isNaN(y) && (x !== dx || y !== dy);
+    if (c(0) || moved) { dn = c(0) || 'Unnamed donor'; df = c(1); } else if (c(1)) df = c(1);
+    if (!isNaN(x)) dx = x; if (!isNaN(y)) dy = y;
+    if ([dx, dy, rx, ry].some(isNaN)) continue;
+    const a = proj4(utm, 'EPSG:4326', [dx, dy]), b = proj4(utm, 'EPSG:4326', [rx, ry]);
+    if (![...a, ...b].every(isFinite) || Math.abs(a[1]) > 90) continue;
+    out.push({ donor: dn, dfield: df, recv: rn, rfield: c(5), region: region || 'No region', dll: a, rll: b,
+      km: Math.hypot(rx - dx, ry - dy) / 1000, date: pdate(c(CONFIG.dateCol)) });
+  }
+  return out;
+}
+const P2 = n => String(n).padStart(2, '0');
+function periodOf(d, mode) {
+  if (!d) return { key: 'none', label: 'No date' };
+  if (mode === 'month') return { key: d.getFullYear() + '-' + P2(d.getMonth() + 1), label: d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) };
+  const m = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+  return { key: m.getFullYear() + '-' + P2(m.getMonth() + 1) + '-' + P2(m.getDate()), label: m.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) };
+}
+
+/* ---------- State ---------- */
+const S = { rows: [], mode: 'week', period: null, region: null, donor: null, last: '', keys: new Set(), first: true };
+const did = r => r.donor + '@' + r.dll[0];
+const regionColor = () => Object.fromEntries([...new Set(S.rows.map(r => r.region))].sort().map((n, i) => [n, PALETTE[i % PALETTE.length]]));
+const visible = ignorePeriod => S.rows.filter(r => (!S.region || r.region === S.region) && (!S.donor || did(r) === S.donor) &&
+  (ignorePeriod || !S.period || periodOf(r.date, S.mode).key === S.period));
+
+/* ---------- Charts (plain SVG/CSS) ---------- */
+function donut(segs, center, sub) {
+  const T = segs.reduce((s, x) => s + x.v, 0) || 1, C = 2 * Math.PI * 40; let off = 0;
+  return `<svg viewBox="0 0 100 100" class="donut"><circle cx="50" cy="50" r="40" fill="none" stroke="#1c3043" stroke-width="11"/>` +
+    segs.map(s => { const l = s.v / T * C, e = `<circle cx="50" cy="50" r="40" fill="none" stroke="${s.c}" stroke-width="11" stroke-dasharray="${l} ${C - l}" stroke-dashoffset="${-off}" transform="rotate(-90 50 50)"/>`; off += l; return e; }).join('') +
+    `<text x="50" y="52" text-anchor="middle" class="dt">${center}</text><text x="50" y="62" text-anchor="middle" class="ds">${sub}</text></svg>`;
+}
+function bars(items) {
+  const mx = Math.max(1, ...items.map(i => i.v));
+  return `<div class="bars">` + items.map(i => `<div title="${esc(i.l)}: ${i.v}">${i.v}<em style="height:${i.v / mx * 85}%"></em><small>${esc(i.l)}</small></div>`).join('') + `</div>`;
+}
+
+/* ---------- Map ---------- */
+const src = (t, a) => ({ type: 'raster', tileSize: 256, tiles: t, attribution: a });
+const map = new maplibregl.Map({ container: 'map', center: [34.7, -1.2], zoom: 9, attributionControl: { compact: true },
+  style: { version: 8, sources: {
+    dark: src(['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', 'https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'], '© CARTO © OpenStreetMap contributors'),
+    sat: src(['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], 'Imagery © Esri'),
+    osm: src(['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], '© OpenStreetMap contributors') },
+    layers: ['dark', 'sat', 'osm'].map(id => ({ id, type: 'raster', source: id, layout: { visibility: id === 'dark' ? 'visible' : 'none' } })) } });
+map.addControl(new maplibregl.NavigationControl(), 'top-right'); map.addControl(new maplibregl.ScaleControl());
+const empty = { type: 'FeatureCollection', features: [] }; let ready = false;
+map.on('load', () => {
+  const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(26, 16); g.lineTo(8, 5); g.lineTo(12, 16); g.lineTo(8, 27); g.closePath(); g.fill();
+  map.addImage('arrow', g.getImageData(0, 0, 32, 32), { sdf: true });
+  ['links', 'donors', 'recvs'].forEach(s => map.addSource(s, { type: 'geojson', data: empty }));
+  map.addLayer({ id: 'casing', type: 'line', source: 'links', paint: { 'line-color': '#000', 'line-opacity': .4, 'line-width': 4 } });
+  map.addLayer({ id: 'links', type: 'line', source: 'links', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#38bdf8', 'line-width': 2 } });
+  map.addLayer({ id: 'arrows', type: 'symbol', source: 'links', layout: { 'symbol-placement': 'line-center', 'icon-image': 'arrow', 'icon-rotation-alignment': 'map',
+    'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 8, .5, 14, 1, 18, 1.4] },
+    paint: { 'icon-color': '#38bdf8', 'icon-halo-color': '#000', 'icon-halo-width': 1 } });
+  map.addLayer({ id: 'recvs', type: 'circle', source: 'recvs', paint: { 'circle-radius': 4.5, 'circle-color': '#f59e0b', 'circle-stroke-color': '#0a141d', 'circle-stroke-width': 1.5 } });
+  map.addLayer({ id: 'donors', type: 'circle', source: 'donors', paint: { 'circle-radius': 8, 'circle-color': '#2dd4bf', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 } });
+  const pop = new maplibregl.Popup({ closeButton: false, offset: 10 });
+  map.on('click', 'links', e => { const p = e.features[0].properties;
+    pop.setLngLat(e.lngLat).setHTML(`<b>${esc(p.d)}</b> → ${esc(p.r)}<br>${p.km} km · ${esc(p.reg)}${p.dt ? '<br>' + esc(p.dt) : ''}`).addTo(map); });
+  map.on('click', 'recvs', e => { const p = e.features[0].properties;
+    pop.setLngLat(e.features[0].geometry.coordinates).setHTML(`<b>${esc(p.name)}</b><br>Receiver · field ${esc(p.field || '—')}<br>Donor: ${esc(p.from)}`).addTo(map); });
+  map.on('click', 'donors', e => { const p = e.features[0].properties; S.donor = S.donor === p.id ? null : p.id; render(true); });
+  map.on('click', e => { if (S.donor && !map.queryRenderedFeatures(e.point, { layers: ['donors', 'links', 'recvs'] }).length) { S.donor = null; render(true); } });
+  ['links', 'recvs', 'donors'].forEach(l => { map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer'); map.on('mouseleave', l, () => map.getCanvas().style.cursor = ''); });
+  ready = true; render(true);
+});
+function drawMap(fit) {
+  if (!ready) return;
+  const v = visible(), col = regionColor(), expr = ['match', ['get', 'reg'], ...Object.entries(col).flat(), '#64748b'];
+  if (Object.keys(col).length) { map.setPaintProperty('links', 'line-color', expr); map.setPaintProperty('arrows', 'icon-color', expr); }
+  const donors = new Map(); v.forEach(r => donors.set(did(r), r));
+  const fc = f => ({ type: 'FeatureCollection', features: f });
+  map.getSource('links').setData(fc(v.map(r => ({ type: 'Feature', properties: { reg: r.region, d: r.donor, r: r.recv, km: +r.km.toFixed(2), dt: r.date ? r.date.toLocaleDateString('en-GB') : '' }, geometry: { type: 'LineString', coordinates: [r.dll, r.rll] } }))));
+  map.getSource('recvs').setData(fc(v.map(r => ({ type: 'Feature', properties: { name: r.recv, field: r.rfield, from: r.donor }, geometry: { type: 'Point', coordinates: r.rll } }))));
+  map.getSource('donors').setData(fc([...donors].map(([id, r]) => ({ type: 'Feature', properties: { id }, geometry: { type: 'Point', coordinates: r.dll } }))));
+  if (fit && v.length) { const b = new maplibregl.LngLatBounds(); v.forEach(r => { b.extend(r.dll); b.extend(r.rll); }); map.fitBounds(b, { padding: 80, maxZoom: 15, duration: 600 }); }
+}
+
+/* ---------- Panels ---------- */
+function groups(rows) {
+  const g = new Map();
+  rows.forEach(r => { const p = periodOf(r.date, S.mode), e = g.get(p.key) || { label: p.label, n: 0, km: 0, d: new Set(), c: new Set() };
+    e.n++; e.km += r.km; e.d.add(did(r)); e.c.add(r.recv + r.rll[0]); g.set(p.key, e); });
+  return [...g].sort((a, b) => a[0].localeCompare(b[0]));
+}
+function drawPanels() {
+  const col = regionColor(), all = visible(true), v = visible(), uq = f => new Set(v.map(f)).size, tot = v.reduce((s, r) => s + r.km, 0);
+  const near = v.filter(r => r.km <= CONFIG.nearKm).length, pct = v.length ? Math.round(near / v.length * 100) : 0;
+  $('kpis').innerHTML = [[v.length, 'Matches'], [uq(did), 'Donors'], [uq(r => r.recv + r.rll[0]), 'Receivers'], [v.length ? (tot / v.length).toFixed(2) + ' km' : '–', 'Avg distance'],
+    [tot.toFixed(0) + ' km', 'Total distance'], [pct + '%', `Within ${CONFIG.nearKm} km`], [Object.keys(col).length, 'Regions']].map(([n, l]) => `<div class="kpi"><span>${l}</span><b>${n}</b></div>`).join('');
+  $('regions').innerHTML = Object.entries(col).map(([n, c]) => `<button data-r="${esc(n)}" aria-pressed="${S.region === n}"><i style="width:9px;height:9px;border-radius:50%;background:${c}"></i>${esc(n)}</button>`).join('');
+  const f = []; if (S.region) f.push(S.region); if (S.period) f.push(S.period); if (S.donor) f.push(S.donor.split('@')[0]);
+  $('flt').hidden = !f.length; $('flt').textContent = 'Filtered: ' + f.join(' · ') + '  ✕';
+
+  const regSeg = Object.entries(col).map(([n, c]) => ({ v: v.filter(r => r.region === n).length, c, n }));
+  const bk = [[1, '<1'], [2, '1–2'], [3, '2–3'], [5, '3–5'], [10, '5–10'], [1e9, '10+']]; let lo = -1;
+  const hist = bk.map(([hi, l]) => { const n = v.filter(r => r.km > lo && r.km <= hi || (lo < 0 && r.km <= hi)).length; lo = hi; return { l, v: n }; });
+  const per = groups(v).slice(-10).map(([, e]) => ({ l: e.label, v: e.n }));
+  $('side').innerHTML = `
+    <div class="duo"><div class="card"><h3>Matches by region</h3>${donut(regSeg.length ? regSeg : [{ v: 0, c: '#1c3043' }], v.length, 'matches')}
+        <div class="cap">${regSeg.map(s => `<span style="color:${s.c}">●</span> ${esc(s.n.replace('REGION ', 'R'))} ${s.v}`).join(' &nbsp;')}</div></div>
+      <div class="card"><h3>Close matches</h3>${donut([{ v: near, c: '#2dd4bf' }, { v: v.length - near, c: '#1c3043' }], pct + '%', `≤ ${CONFIG.nearKm} km`)}
+        <div class="cap">${near} of ${v.length} within ${CONFIG.nearKm} km</div></div></div>
+    <div class="card"><h3>Distance donor → receiver (km)</h3>${bars(hist)}</div>
+    <div class="card"><h3>Matches per ${S.mode}</h3>${per.length ? bars(per) : '<p class="note">Add dates in column L to see this.</p>'}</div>`;
+
+  const g = groups(all).reverse(), mx = Math.max(1, ...g.map(([, e]) => e.n));
+  $('pbars').innerHTML = bars(groups(all).slice(-24).map(([, e]) => ({ l: e.label, v: e.n })));
+  $('pl').textContent = S.mode === 'week' ? 'Week starting' : 'Month';
+  $('tb').innerHTML = g.map(([k, e]) => `<tr tabindex="0" data-k="${k}" class="${S.period === k ? 'sel' : ''}"><td>${e.label}</td><td>${e.n}</td><td>${e.d.size}</td><td>${e.c.size}</td><td>${e.km.toFixed(1)}</td><td>${(e.km / e.n).toFixed(2)}</td></tr>`).join('');
+  const nd = all.filter(r => !r.date).length;
+  $('hint').textContent = nd ? `${nd} of ${all.length} rows have no date and are listed as “No date”. Add the date of each match in column L of the sheet.` : 'Select a row to show only that period on the map.';
+
+  const dm = new Map(); all.forEach(r => { const e = dm.get(did(r)) || { r, n: 0, km: 0, mx: 0 }; e.n++; e.km += r.km; e.mx = Math.max(e.mx, r.km); dm.set(did(r), e); });
+  $('db').innerHTML = [...dm].sort((a, b) => b[1].n - a[1].n).map(([id, e]) => `<tr tabindex="0" data-d="${esc(id)}"><td>${esc(e.r.donor)}</td><td>${esc(e.r.dfield || '—')}</td><td>${esc(e.r.region)}</td><td>${e.n}</td><td>${e.km.toFixed(1)}</td><td>${(e.km / e.n).toFixed(2)}</td><td>${e.mx.toFixed(1)}</td></tr>`).join('');
+}
+function render(fit) { drawPanels(); drawMap(fit); }
+
+/* ---------- Navigation ---------- */
+const TITLES = { overview: 'Overview', map: 'Match map', summary: 'Weekly & monthly summary', donors: 'Donors', connect: 'Data connection' };
+function go(v) { document.body.dataset.v = v; $('title').textContent = TITLES[v];
+  document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === v));
+  if (v === 'overview' || v === 'map') setTimeout(() => { map.resize(); drawMap(true); }, 30); }
+$('nav').onclick = e => { const b = e.target.closest('[data-v]'); if (b) go(b.dataset.v); };
+const mode = m => { S.mode = m; S.period = null; $('bw').setAttribute('aria-pressed', m === 'week'); $('bm').setAttribute('aria-pressed', m === 'month'); render(true); };
+$('bw').onclick = () => mode('week'); $('bm').onclick = () => mode('month');
+$('flt').onclick = () => { S.region = S.period = S.donor = null; render(true); };
+$('regions').onclick = e => { const b = e.target.closest('[data-r]'); if (b) { S.region = S.region === b.dataset.r ? null : b.dataset.r; S.period = null; render(true); } };
+const act = (e, fn) => { const tr = e.target.closest('tr'); if (tr) fn(tr); };
+const kb = fn => e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(e, fn); } };
+const pick = tr => { S.period = S.period === tr.dataset.k ? null : tr.dataset.k; render(true); go('map'); };
+const pickD = tr => { S.donor = tr.dataset.d; render(true); go('map'); };
+$('tb').onclick = e => act(e, pick); $('tb').onkeydown = kb(pick); $('db').onclick = e => act(e, pickD); $('db').onkeydown = kb(pickD);
+document.querySelectorAll('[data-l]').forEach(cb => cb.onchange = () => { if (!ready) return;
+  const vis = cb.checked ? 'visible' : 'none'; map.setLayoutProperty(cb.dataset.l, 'visibility', vis); if (cb.dataset.l === 'links') map.setLayoutProperty('casing', 'visibility', vis); });
+$('bases').onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return;
+  ['dark', 'sat', 'osm'].forEach(id => map.setLayoutProperty(id, 'visibility', id === b.dataset.b ? 'visible' : 'none'));
+  $('bases').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+
+/* ---------- Live data from Google Sheets ---------- */
+const toast = t => { const el = $('toast'); el.textContent = t; el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 3500); };
+const setStatus = (ok, msg) => { $('dot').className = 'dot ' + (ok ? 'ok' : 'bad'); $('stat').innerHTML = msg; };
+function ingest(text) {
+  if (text === S.last) return; S.last = text; S.rows = parseSheet(csv(text));
+  const keys = new Set(S.rows.map(r => [r.donor, r.recv, r.rll[0]].join('|'))), added = [...keys].filter(k => !S.keys.has(k)).length;
+  if (!S.first && added) toast(`${added} new match${added > 1 ? 'es' : ''} added`);
+  S.keys = keys; render(S.first); S.first = false;
+}
+async function load() {
+  if (!CONFIG.sheetId || document.hidden) return;
+  const url = `https://docs.google.com/spreadsheets/d/${CONFIG.sheetId}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent(CONFIG.tab)}&_=${Date.now()}`;
+  try { const r = await fetch(url, { cache: 'no-store' }), t = await r.text();
+    if (!r.ok || /^\s*</.test(t)) throw 0; ingest(t); setStatus(true, 'Live · updated ' + new Date().toLocaleTimeString('en-GB'));
+  } catch (e) { setStatus(false, 'Can’t read the sheet. Share it as “Anyone with the link can view” and check the tab name.'); }
+}
+let timer; const schedule = () => { clearInterval(timer); timer = setInterval(load, CONFIG.refreshSec * 1000); };
+$('save').onclick = () => {
+  const m = $('sid').value.match(/\/d\/([\w-]+)/); CONFIG.sheetId = m ? m[1] : $('sid').value.trim();
+  CONFIG.tab = $('tab').value.trim() || 'Analysis'; CONFIG.refreshSec = Math.max(5, +$('sec').value || 15);
+  localStorage.setItem('ppm', JSON.stringify({ sheetId: CONFIG.sheetId, tab: CONFIG.tab, refreshSec: CONFIG.refreshSec }));
+  S.last = ''; S.first = true; load(); schedule(); go('overview'); };
+$('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; S.first = true; S.last = ''; ingest(await f.text()); setStatus(false, `Showing file “${esc(f.name)}” (not live)`); $('dot').className = 'dot'; go('overview'); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+$('sid').value = CONFIG.sheetId; $('tab').value = CONFIG.tab; $('sec').value = CONFIG.refreshSec;
+drawPanels();
+if (!CONFIG.sheetId) { setStatus(false, 'Not connected'); go('connect'); } else { load(); schedule(); }
+</script>
+</body>
+</html>
